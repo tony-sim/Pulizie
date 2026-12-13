@@ -70,6 +70,23 @@
   .toast.vis{opacity:1}
   dialog{border:none;border-radius:16px;padding:18px;width:min(94vw,520px)}
   dialog::backdrop{background:rgba(0,0,0,.4)}
+  .report{background:#fff;border:1px solid var(--bordo);border-radius:14px;padding:18px}
+  .report h2{margin:0 0 2px;font-size:22px}
+  .report table{width:100%;border-collapse:collapse;font-size:15px;margin-top:12px}
+  .report th,.report td{padding:7px 4px;border-bottom:1px solid var(--bordo);text-align:left;vertical-align:top}
+  .report th{font-size:13px;color:var(--grigio);font-weight:600}
+  .report td.n,.report th.n{text-align:right;white-space:nowrap}
+  .report .riass{margin-top:14px;font-size:17px}
+  .report .riass div{display:flex;justify-content:space-between;padding:4px 0}
+  .report .riass .grande{font-size:20px;font-weight:700;border-top:2px solid var(--testo);margin-top:4px;padding-top:8px}
+  @media print{
+    @page{margin:14mm}
+    body{background:#fff;font-size:12pt}
+    header,nav,.no-print,.toast{display:none!important}
+    main{padding:0;max-width:none}
+    section{display:none!important} #s-report{display:block!important}
+    .report{border:none;padding:0}
+  }
   .avviso{background:#fdf1dc;border:1px solid #f0d49c;border-radius:12px;padding:12px;margin-bottom:12px;font-size:16px}
 </style>
 </head>
@@ -139,6 +156,17 @@
     <div id="per-cliente"></div>
     <h3>Tutte le giornate</h3>
     <div class="card" id="lista-voci"></div>
+  </section>
+
+  <!-- REPORT -->
+  <section id="s-report">
+    <div class="no-print" style="display:flex;gap:8px;margin-bottom:12px">
+      <button class="btn-sec" id="report-indietro" style="flex:1">‹ Indietro</button>
+      <button class="btn-sec" id="report-testo" style="flex:1">Manda come messaggio</button>
+    </div>
+    <div class="report" id="report"></div>
+    <button class="btn no-print" id="report-stampa">Stampa o salva PDF</button>
+    <p class="nota no-print">Dal telefono: tocca “Stampa o salva PDF”, poi scegli “Salva come PDF” (Android) oppure condividi il PDF (iPhone) e mandalo alla cliente.</p>
   </section>
 
   <!-- CLIENTI -->
@@ -418,6 +446,7 @@ function renderMese(){
       <div style="margin-top:6px">${aperto>0?`<span class="tag no">Da ricevere ${euro.format(aperto)}</span>`:`<span class="tag ok">Tutto pagato ✓</span>`}</div>
       <div class="azioni">
         ${aperto>0?`<button class="btn-sec btn-piccolo" data-incassa="${cid}">Mi ha pagato</button>`:""}
+        <button class="btn-sec btn-piccolo" data-report="${cid}">Report del mese</button>
         <button class="btn-sec btn-piccolo" data-riepilogo="${cid}">Manda riepilogo</button>
       </div></div>`;
   }).join("") : '<div class="card vuoto">Nessuna giornata registrata in questo mese.</div>';
@@ -434,7 +463,8 @@ function renderMese(){
   }).join("") : '<div class="vuoto">Niente qui per ora.</div>';
 }
 $("#s-mese").addEventListener("click", async e=>{
-  const t = e.target.closest("[data-incassa],[data-riepilogo],[data-toggle],[data-mod]"); if(!t) return;
+  const t = e.target.closest("[data-incassa],[data-riepilogo],[data-report],[data-toggle],[data-mod]"); if(!t) return;
+  if (t.dataset.report){ apriReport(t.dataset.report); return; }
   if (t.dataset.incassa){
     const c = cliente(t.dataset.incassa);
     const aperte = D.voci.filter(v=>v.clienteId===t.dataset.incassa && !v.pagato && meseDi(v.data)===mese);
@@ -467,6 +497,45 @@ function riepilogo(cid){
   const url = "https://wa.me/"+(tel? (tel.startsWith("39")&&tel.length>10?tel:"39"+tel) : "")+"?text="+encodeURIComponent(testo);
   window.open(url,"_blank");
 }
+
+// ---------- Report mensile ----------
+let reportCliente = null;
+function apriReport(cid){
+  reportCliente = cid;
+  const c = cliente(cid); if(!c) return;
+  const vc = D.voci.filter(v=>v.clienteId===cid && meseDi(v.data)===mese).sort((a,b)=>a.data.localeCompare(b.data));
+  const somma = f => vc.reduce((s,v)=>s+f(v),0);
+  const ore = somma(v=>v.ore||0), km = somma(v=>v.km||0), spese = somma(v=>v.spese||0);
+  const lavoro = somma(v=>(v.ore||0)*(v.tariffa||0)), rimborsoKm = somma(v=>(v.km||0)*(v.euroKm||0));
+  const tot = somma(importo), pagato = somma(v=>v.pagato?importo(v):0), resta = tot-pagato;
+  const tariffe = [...new Set(vc.filter(v=>v.ore).map(v=>v.tariffa))];
+  const stella = pagato>0 && resta>0;
+  const righe = vc.map(v=>`<tr>
+      <td>${esc(dataBella(v.data))}${v.dalle&&v.alle?`<br><span class="nota">${esc(v.dalle)}–${esc(v.alle)}</span>`:""}${v.note?`<br><span class="nota">${esc(v.note)}</span>`:""}</td>
+      <td class="n">${v.ore?num.format(v.ore):""}</td>${km?`<td class="n">${v.km?num.format(v.km):""}</td>`:""}
+      <td class="n">${euro.format(importo(v))}${stella&&!v.pagato?" *":""}</td></tr>`).join("");
+  $("#report").innerHTML = `
+    <h2>Riepilogo ${esc(nomeMese(mese))}</h2>
+    <div class="nota">Cliente: <b style="color:var(--testo)">${esc(c.nome)}</b> · preparato il ${esc(new Date().toLocaleDateString("it-IT"))}</div>
+    ${vc.length?`<table><thead><tr><th>Giorno</th><th class="n">Ore</th>${km?'<th class="n">Km</th>':""}<th class="n">Importo</th></tr></thead><tbody>${righe}</tbody></table>
+    <div class="riass">
+      <div><span>Ore lavorate: ${num.format(ore)}${tariffe.length===1?` × ${euro.format(tariffe[0])}`:""}</span><span>${euro.format(lavoro)}</span></div>
+      ${km?`<div><span>Rimborso km: ${num.format(km)} km</span><span>${euro.format(rimborsoKm)}</span></div>`:""}
+      ${spese?`<div><span>Spese anticipate</span><span>${euro.format(spese)}</span></div>`:""}
+      <div class="grande"><span>Totale del mese</span><span>${euro.format(tot)}</span></div>
+      ${pagato>0?`<div><span>Già ricevuto</span><span>${euro.format(pagato)}</span></div>`:""}
+      <div class="grande"><span>${resta>0?"Da saldare":"Saldato"}</span><span>${euro.format(resta)}</span></div>
+    </div>
+    ${stella?'<p class="nota">* giornate non ancora pagate</p>':""}`
+    : '<p class="vuoto">Nessuna giornata registrata in questo mese.</p>'}`;
+  document.title = `Riepilogo ${nomeMese(mese)} - ${c.nome}`;
+  tab = "report";
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("attiva", s.id==="s-report"));
+  window.scrollTo(0,0);
+}
+$("#report-indietro").onclick = ()=>{ document.title="Le mie ore"; vai("mese"); };
+$("#report-stampa").onclick = ()=>window.print();
+$("#report-testo").onclick = ()=>{ if(reportCliente) riepilogo(reportCliente); };
 
 // ---------- Clienti ----------
 let clienteInModifica = null;
