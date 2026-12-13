@@ -87,6 +87,10 @@
     section{display:none!important} #s-report{display:block!important}
     .report{border:none;padding:0}
   }
+  .banca{display:flex;gap:10px;align-items:flex-start;border-radius:12px;padding:12px;margin-top:10px;font-size:17px}
+  .banca.ok{background:var(--verde-chiaro)} .banca.no{background:#fdf1dc}
+  .banca .ic{font-size:28px;line-height:1}
+  .banca small{display:block;color:var(--grigio);font-size:14px;margin-top:4px}
   .avviso{background:#fdf1dc;border:1px solid #f0d49c;border-radius:12px;padding:12px;margin-bottom:12px;font-size:16px}
 </style>
 </head>
@@ -219,9 +223,26 @@
     <h2 id="dlg-titolo" style="margin-top:0">Nuova cliente</h2>
     <label for="c-nome">Nome</label>
     <input id="c-nome" required placeholder="es. Sig.ra Rossi">
+    <label>Come ti paga</label>
+    <div class="clienti-scelta" id="c-tipo">
+      <button type="button" data-tipo="ore">A ore</button>
+      <button type="button" data-tipo="fisso">Fisso al mese</button>
+    </div>
     <div class="riga">
-      <div><label for="c-tariffa">€ all'ora</label><input id="c-tariffa" type="number" inputmode="decimal" step="0.5" min="0"></div>
+      <div id="box-tariffa"><label for="c-tariffa">€ all'ora</label><input id="c-tariffa" type="number" inputmode="decimal" step="0.5" min="0"></div>
+      <div id="box-fisso"><label for="c-fisso">€ al mese</label><input id="c-fisso" type="number" inputmode="decimal" step="10" min="0" placeholder="es. 300"></div>
       <div><label for="c-km">€ per km</label><input id="c-km" type="number" inputmode="decimal" step="0.01" min="0"></div>
+    </div>
+    <div id="box-fisso2">
+      <div class="riga">
+        <div><label for="c-oresett">Ore a settimana</label><input id="c-oresett" type="number" inputmode="decimal" step="0.5" min="0" placeholder="es. 6"></div>
+        <div><label for="c-oremese">Ore al mese (media)</label><input id="c-oremese" type="number" inputmode="decimal" step="0.5" min="0"></div>
+      </div>
+      <p class="nota" style="margin:6px 0 0">Basta scrivere le ore a settimana: la media al mese la calcola l'app. La paga fissa resta uguale anche nei mesi di ferie, le ore si recuperano negli altri mesi.</p>
+      <div class="riga">
+        <div><label for="c-oregiorno">Ore di una giornata</label><input id="c-oregiorno" type="number" inputmode="decimal" step="0.5" min="0" placeholder="es. 3"></div>
+        <div><label for="c-inizio">Paga fissa dal</label><input id="c-inizio" type="date"></div>
+      </div>
     </div>
     <label for="c-pagamento">Come paga di solito</label>
     <select id="c-pagamento">
@@ -273,6 +294,35 @@ const n = v => { const x = parseFloat(String(v).replace(",",".")); return isFini
 const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function importo(v){
   return Math.round(((v.ore||0)*(v.tariffa||0) + (v.km||0)*(v.euroKm||0) + (v.spese||0))*100)/100;
+}
+const fisso = c => !!c && c.tipo==="fisso";
+function fissoMese(c, m){ // quota fissa dovuta per il mese m (solo da inizio a oggi)
+  if(!fisso(c)) return 0;
+  return (m>=meseDi(c.inizio||oggiISO()) && m<=meseDi(oggiISO())) ? n(c.fisso) : 0;
+}
+const fissoPagato = (c,m) => !!(c.pagatiMesi||{})[m];
+function fissiAperti(c, primaDi){ // quote fisse non pagate (prima del mese indicato, o tutte)
+  if(!fisso(c)) return 0;
+  let m = meseDi(c.inizio||oggiISO()), t = 0;
+  const fine = primaDi ? spostaMese(primaDi,-1) : meseDi(oggiISO());
+  for(let i=0; m<=fine && i<240; i++, m=spostaMese(m,1)) if(!fissoPagato(c,m)) t += fissoMese(c,m);
+  return t;
+}
+function bancaOre(c){
+  if(!fisso(c) || !n(c.oreMese)) return null;
+  const ini = c.inizio || oggiISO(), oggi = oggiISO();
+  const giorni = Math.max(1, Math.round((new Date(oggi+"T12:00:00")-new Date(ini+"T12:00:00"))/864e5)+1);
+  const attese = n(c.oreMese)*12/365.25*giorni;
+  const fatte = D.voci.filter(v=>v.clienteId===c.id && v.data>=ini && v.data<=oggi).reduce((s,v)=>s+(v.ore||0),0);
+  const diff = Math.round((fatte-attese)*2)/2, g = n(c.oreGiorno)||3, mesi = giorni/30.44;
+  let icona, frase, cls;
+  if (diff >= g){ const gg=Math.floor(diff/g); icona="🌴"; cls="ok"; frase=`Sei avanti di <b>${num.format(diff)} ore</b>: puoi prenderti circa <b>${gg} ${gg===1?"giorno libero":"giorni liberi"}</b>.`; }
+  else if (diff > 0.5){ icona="👍"; cls="ok"; frase=`Sei avanti di <b>${num.format(diff)} ore</b> (meno di una giornata).`; }
+  else if (diff >= -0.5){ icona="👍"; cls="ok"; frase=`<b>Sei in pari.</b>`; }
+  else { const gg=Math.ceil(-diff/g); icona="🕐"; cls="no"; frase=`Nessuna fretta: per essere in pari mancano <b>${num.format(-diff)} ore</b> (circa ${gg} ${gg===1?"giornata":"giornate"}).`; }
+  const dettaglio = `Dal ${dataBella(ini)}: fatte ${num.format(fatte)} ore, concordate ${num.format(Math.round(attese*2)/2)}.` + (mesi>=1?` Media: ${num.format(Math.round(fatte/mesi*2)/2)} ore al mese (concordate ${num.format(n(c.oreMese))}).`:"");
+  const neutro = Math.abs(diff)<=0.5 ? "Ore in pari con quanto concordato." : diff>0 ? `Ore in più rispetto al concordato: ${num.format(diff)}.` : `Ore da recuperare rispetto al concordato: ${num.format(-diff)}.`;
+  return {diff, neutro: neutro+" "+dettaglio, html:`<div class="banca ${cls}"><span class="ic">${icona}</span><div>${frase}<small>${dettaglio}</small></div></div>`, testo: frase.replace(/<[^>]+>/g,"")};
 }
 function dataBella(iso, lunga){
   const d = new Date(iso+"T12:00:00");
@@ -359,7 +409,7 @@ function voceDaForm(){
     clienteId: scelto,
     dalle: $("#f-dalle").value, alle: $("#f-alle").value,
     ore: n($("#f-ore").value), km: n($("#f-km").value), spese: n($("#f-spese").value),
-    tariffa: c ? n(c.tariffa) : 0, euroKm: c ? n(c.euroKm) : 0,
+    tariffa: c && !fisso(c) ? n(c.tariffa) : 0, euroKm: c ? n(c.euroKm) : 0,
     note: $("#f-note").value.trim(),
     pagato: $("#f-pagato").checked
   };
@@ -373,6 +423,12 @@ function anteprima(){
   if (v.ore) parti.push(`${num.format(v.ore)} ore × ${euro.format(v.tariffa)}`);
   if (v.km) parti.push(`${num.format(v.km)} km × ${euro.format(v.euroKm)}`);
   if (v.spese) parti.push(`spese ${euro.format(v.spese)}`);
+  if (fisso(c)){
+    const extra = (v.km||v.spese) ? `<br>Rimborso a parte: <b>${euro.format(importo(v))}</b>` : "";
+    const b = bancaOre(c);
+    el.innerHTML = `Paga fissa: <b>${euro.format(n(c.fisso))} al mese</b>${extra}` + (b?b.html:"");
+    return;
+  }
   el.innerHTML = `Ti spetta: <b>${euro.format(importo(v))}</b>` + (parti.length?`<br><span class="nota">${parti.join(" + ")}</span>`:"");
 }
 $("#salva-voce").addEventListener("click",()=>{
@@ -392,7 +448,7 @@ $("#salva-voce").addEventListener("click",()=>{
   } else {
     v.id = id(); v.pagatoIl = v.pagato ? oggiISO() : null;
     D.voci.push(v);
-    toast("Salvato: "+euro.format(importo(v))+" ✓");
+    toast(fisso(cliente(v.clienteId)) ? "Salvato ✓" : "Salvato: "+euro.format(importo(v))+" ✓");
   }
   salva(); resetForm(); renderRegistra();
 });
@@ -420,10 +476,12 @@ function renderMese(){
   const voci = D.voci.filter(v=>meseDi(v.data)===mese).sort((a,b)=>b.data.localeCompare(a.data));
   const ore = voci.reduce((s,v)=>s+(v.ore||0),0);
   const km = voci.reduce((s,v)=>s+(v.km||0),0);
-  const guadagnato = voci.reduce((s,v)=>s+importo(v),0);
-  const incassatoNelMese = D.voci.filter(v=>v.pagato && v.pagatoIl && meseDi(v.pagatoIl)===mese).reduce((s,v)=>s+importo(v),0);
-  const daRicevere = voci.filter(v=>!v.pagato).reduce((s,v)=>s+importo(v),0);
-  const arretrati = D.voci.filter(v=>!v.pagato && meseDi(v.data)<mese).reduce((s,v)=>s+importo(v),0);
+  const fissi = D.clienti.filter(fisso);
+  const guadagnato = voci.reduce((s,v)=>s+importo(v),0) + fissi.reduce((s,c)=>s+fissoMese(c,mese),0);
+  const incassatoNelMese = D.voci.filter(v=>v.pagato && v.pagatoIl && meseDi(v.pagatoIl)===mese).reduce((s,v)=>s+importo(v),0)
+    + fissi.reduce((s,c)=>s+Object.entries(c.pagatiMesi||{}).filter(([m,il])=>meseDi(il)===mese).reduce((t,[m])=>t+fissoMese(c,m),0),0);
+  const daRicevere = voci.filter(v=>!v.pagato).reduce((s,v)=>s+importo(v),0) + fissi.reduce((s,c)=>s+(fissoPagato(c,mese)?0:fissoMese(c,mese)),0);
+  const arretrati = D.voci.filter(v=>!v.pagato && meseDi(v.data)<mese).reduce((s,v)=>s+importo(v),0) + fissi.reduce((s,c)=>s+fissiAperti(c,mese),0);
   $("#totali").innerHTML = `
     <div class="tot"><small>Ore lavorate</small><b>${num.format(ore)}</b></div>
     <div class="tot"><small>Km guidati</small><b>${num.format(km)}</b></div>
@@ -433,16 +491,20 @@ function renderMese(){
       ${arretrati>0?`<small style="margin-top:4px">+ ${euro.format(arretrati)} ancora da ricevere dai mesi prima</small>`:""}</div>`;
 
   // per cliente
-  const ids = [...new Set(voci.map(v=>v.clienteId))];
+  const ids = [...new Set([...fissi.filter(c=>fissoMese(c,mese)>0).map(c=>c.id), ...voci.map(v=>v.clienteId)])];
   $("#per-cliente").innerHTML = ids.length ? ids.map(cid=>{
     const c = cliente(cid) || {nome:"(cliente eliminata)"};
     const vc = voci.filter(v=>v.clienteId===cid);
-    const tot = vc.reduce((s,v)=>s+importo(v),0);
-    const aperto = vc.filter(v=>!v.pagato).reduce((s,v)=>s+importo(v),0);
+    const fm = fissoMese(c,mese), fp = fissoPagato(c,mese);
+    const tot = vc.reduce((s,v)=>s+importo(v),0) + fm;
+    const aperto = vc.filter(v=>!v.pagato).reduce((s,v)=>s+importo(v),0) + (fp?0:fm);
     const o = vc.reduce((s,v)=>s+(v.ore||0),0), k = vc.reduce((s,v)=>s+(v.km||0),0);
+    const b = mese===meseDi(oggiISO()) ? bancaOre(c) : null;
     return `<div class="card">
       <div class="cliente-head"><h4>${esc(c.nome)}</h4><b>${euro.format(tot)}</b></div>
-      <div class="nota">${num.format(o)} ore · ${num.format(k)} km · ${vc.length} ${vc.length===1?"giornata":"giornate"}${c.pagamento?` · paga ${PAGA[c.pagamento]}`:""}</div>
+      ${fm?`<div class="nota">Paga fissa ${euro.format(fm)} · <span class="tag ${fp?"ok":"no"}" data-fissotoggle="${c.id}" style="cursor:pointer">${fp?"Fisso pagato":"Fisso da ricevere"}</span></div>`:""}
+      <div class="nota">${num.format(o)} ore · ${num.format(k)} km · ${vc.length} ${vc.length===1?"giornata":"giornate"}${c.pagamento&&!fisso(c)?` · paga ${PAGA[c.pagamento]}`:""}</div>
+      ${b?b.html:""}
       <div style="margin-top:6px">${aperto>0?`<span class="tag no">Da ricevere ${euro.format(aperto)}</span>`:`<span class="tag ok">Tutto pagato ✓</span>`}</div>
       <div class="azioni">
         ${aperto>0?`<button class="btn-sec btn-piccolo" data-incassa="${cid}">Mi ha pagato</button>`:""}
@@ -456,21 +518,29 @@ function renderMese(){
     const det = [v.ore?num.format(v.ore)+" ore":"", v.km?num.format(v.km)+" km":"", v.spese?"spese "+euro.format(v.spese):""].filter(Boolean).join(" · ");
     return `<div class="voce">
       <div class="sx"><b>${esc(c.nome)}</b><small>${dataBella(v.data)}${v.dalle&&v.alle?` · ${v.dalle}–${v.alle}`:""}</small><small>${det}${v.note?" · "+esc(v.note):""}</small></div>
-      <div class="dx"><b>${euro.format(importo(v))}</b><br>
-        <span class="tag ${v.pagato?"ok":"no"}" data-toggle="${v.id}" style="cursor:pointer">${v.pagato?"Pagato":"Da ricevere"}</span><br>
+      <div class="dx">${fisso(c)&&!importo(v)?`<small>paga fissa</small>`:`<b>${euro.format(importo(v))}</b><br>
+        <span class="tag ${v.pagato?"ok":"no"}" data-toggle="${v.id}" style="cursor:pointer">${v.pagato?"Pagato":"Da ricevere"}</span>`}<br>
         <button class="btn-sec btn-piccolo" data-mod="${v.id}" style="margin-top:6px">Modifica</button>
       </div></div>`;
   }).join("") : '<div class="vuoto">Niente qui per ora.</div>';
 }
 $("#s-mese").addEventListener("click", async e=>{
-  const t = e.target.closest("[data-incassa],[data-riepilogo],[data-report],[data-toggle],[data-mod]"); if(!t) return;
+  const t = e.target.closest("[data-incassa],[data-riepilogo],[data-report],[data-toggle],[data-mod],[data-fissotoggle]"); if(!t) return;
+  if (t.dataset.fissotoggle){
+    const c = cliente(t.dataset.fissotoggle); if(!c) return;
+    c.pagatiMesi = c.pagatiMesi||{};
+    if (c.pagatiMesi[mese]) delete c.pagatiMesi[mese]; else c.pagatiMesi[mese] = oggiISO();
+    salva(); renderMese(); return;
+  }
   if (t.dataset.report){ apriReport(t.dataset.report); return; }
   if (t.dataset.incassa){
     const c = cliente(t.dataset.incassa);
     const aperte = D.voci.filter(v=>v.clienteId===t.dataset.incassa && !v.pagato && meseDi(v.data)===mese);
-    const tot = aperte.reduce((s,v)=>s+importo(v),0);
+    const fm = c && !fissoPagato(c,mese) ? fissoMese(c,mese) : 0;
+    const tot = aperte.reduce((s,v)=>s+importo(v),0) + fm;
     if (!await chiedi(`${c?c.nome:"La cliente"} ti ha pagato ${euro.format(tot)} per ${nomeMese(mese)}?`)) return;
     aperte.forEach(v=>{ v.pagato=true; v.pagatoIl=oggiISO(); });
+    if (fm){ c.pagatiMesi = c.pagatiMesi||{}; c.pagatiMesi[mese] = oggiISO(); }
     salva(); renderMese(); toast("Segnato come pagato ✓");
   } else if (t.dataset.riepilogo){
     riepilogo(t.dataset.riepilogo);
@@ -490,7 +560,9 @@ function riepilogo(cid){
     const p=[]; if(v.ore)p.push(num.format(v.ore)+" ore"); if(v.km)p.push(num.format(v.km)+" km"); if(v.spese)p.push("spese "+euro.format(v.spese));
     return `• ${dataBella(v.data)}: ${p.join(", ")}${v.note?" ("+v.note+")":""} = ${euro.format(importo(v))}`;
   });
-  const tot = vc.reduce((s,v)=>s+importo(v),0), aperto = vc.filter(v=>!v.pagato).reduce((s,v)=>s+importo(v),0);
+  const fm = fissoMese(c,mese);
+  if (fisso(c)) righe.unshift(`• Paga fissa del mese: ${euro.format(fm)}`);
+  const tot = vc.reduce((s,v)=>s+importo(v),0) + fm, aperto = vc.filter(v=>!v.pagato).reduce((s,v)=>s+importo(v),0) + (fissoPagato(c,mese)?0:fm);
   const testo = `Buongiorno ${c.nome}, ecco il riepilogo di ${nomeMese(mese)}:\n${righe.join("\n")}\n\nTotale: ${euro.format(tot)}` + (aperto>0 && aperto<tot ? `\nGià ricevuto: ${euro.format(tot-aperto)}\nDa saldare: ${euro.format(aperto)}` : "") + `\n\nGrazie!`;
   if (navigator.share){ navigator.share({text:testo}).catch(()=>{}); return; }
   const tel = (c.tel||"").replace(/\D/g,"");
@@ -507,25 +579,29 @@ function apriReport(cid){
   const somma = f => vc.reduce((s,v)=>s+f(v),0);
   const ore = somma(v=>v.ore||0), km = somma(v=>v.km||0), spese = somma(v=>v.spese||0);
   const lavoro = somma(v=>(v.ore||0)*(v.tariffa||0)), rimborsoKm = somma(v=>(v.km||0)*(v.euroKm||0));
-  const tot = somma(importo), pagato = somma(v=>v.pagato?importo(v):0), resta = tot-pagato;
+  const fm = fissoMese(c,mese), fp = fissoPagato(c,mese);
+  const tot = somma(importo)+fm, pagato = somma(v=>v.pagato?importo(v):0)+(fp?fm:0), resta = tot-pagato;
+  const b = mese===meseDi(oggiISO()) ? bancaOre(c) : null;
   const tariffe = [...new Set(vc.filter(v=>v.ore).map(v=>v.tariffa))];
   const stella = pagato>0 && resta>0;
   const righe = vc.map(v=>`<tr>
       <td>${esc(dataBella(v.data))}${v.dalle&&v.alle?`<br><span class="nota">${esc(v.dalle)}–${esc(v.alle)}</span>`:""}${v.note?`<br><span class="nota">${esc(v.note)}</span>`:""}</td>
       <td class="n">${v.ore?num.format(v.ore):""}</td>${km?`<td class="n">${v.km?num.format(v.km):""}</td>`:""}
-      <td class="n">${euro.format(importo(v))}${stella&&!v.pagato?" *":""}</td></tr>`).join("");
+      <td class="n">${fisso(c)&&!importo(v)?"":euro.format(importo(v))+(stella&&!v.pagato?" *":"")}</td></tr>`).join("");
   $("#report").innerHTML = `
     <h2>Riepilogo ${esc(nomeMese(mese))}</h2>
     <div class="nota">Cliente: <b style="color:var(--testo)">${esc(c.nome)}</b> · preparato il ${esc(new Date().toLocaleDateString("it-IT"))}</div>
-    ${vc.length?`<table><thead><tr><th>Giorno</th><th class="n">Ore</th>${km?'<th class="n">Km</th>':""}<th class="n">Importo</th></tr></thead><tbody>${righe}</tbody></table>
+    ${vc.length||fm?`<table><thead><tr><th>Giorno</th><th class="n">Ore</th>${km?'<th class="n">Km</th>':""}<th class="n">Importo</th></tr></thead><tbody>${righe}</tbody></table>
     <div class="riass">
-      <div><span>Ore lavorate: ${num.format(ore)}${tariffe.length===1?` × ${euro.format(tariffe[0])}`:""}</span><span>${euro.format(lavoro)}</span></div>
+      ${fisso(c)?`<div><span>Paga fissa del mese (${num.format(ore)} ore lavorate)</span><span>${euro.format(fm)}</span></div>`
+        :`<div><span>Ore lavorate: ${num.format(ore)}${tariffe.length===1?` × ${euro.format(tariffe[0])}`:""}</span><span>${euro.format(lavoro)}</span></div>`}
       ${km?`<div><span>Rimborso km: ${num.format(km)} km</span><span>${euro.format(rimborsoKm)}</span></div>`:""}
       ${spese?`<div><span>Spese anticipate</span><span>${euro.format(spese)}</span></div>`:""}
       <div class="grande"><span>Totale del mese</span><span>${euro.format(tot)}</span></div>
       ${pagato>0?`<div><span>Già ricevuto</span><span>${euro.format(pagato)}</span></div>`:""}
       <div class="grande"><span>${resta>0?"Da saldare":"Saldato"}</span><span>${euro.format(resta)}</span></div>
     </div>
+    ${b?`<p class="nota">${esc(b.neutro)}</p>`:""}
     ${stella?'<p class="nota">* giornate non ancora pagate</p>':""}`
     : '<p class="vuoto">Nessuna giornata registrata in questo mese.</p>'}`;
   document.title = `Riepilogo ${nomeMese(mese)} - ${c.nome}`;
@@ -542,26 +618,43 @@ let clienteInModifica = null;
 function renderClienti(){
   const meseOra = meseDi(oggiISO());
   $("#lista-clienti").innerHTML = D.clienti.length ? D.clienti.map(c=>{
-    const aperto = D.voci.filter(v=>v.clienteId===c.id && !v.pagato).reduce((s,v)=>s+importo(v),0);
+    const aperto = D.voci.filter(v=>v.clienteId===c.id && !v.pagato).reduce((s,v)=>s+importo(v),0) + fissiAperti(c);
+    const b = bancaOre(c);
     const oreMese = D.voci.filter(v=>v.clienteId===c.id && meseDi(v.data)===meseOra).reduce((s,v)=>s+(v.ore||0),0);
     return `<div class="card">
       <div class="cliente-head"><h4>${esc(c.nome)}</h4><button class="btn-sec btn-piccolo" data-modc="${c.id}">Modifica</button></div>
-      <div class="nota">${euro.format(n(c.tariffa))}/ora · ${euro.format(n(c.euroKm))}/km · paga ${PAGA[c.pagamento]||"a fine mese"}</div>
+      <div class="nota">${fisso(c)?`Fisso ${euro.format(n(c.fisso))} al mese · ${num.format(n(c.oreMese))} ore al mese`:`${euro.format(n(c.tariffa))}/ora · paga ${PAGA[c.pagamento]||"a fine mese"}`} · ${euro.format(n(c.euroKm))}/km</div>
       <div class="nota">Questo mese: ${num.format(oreMese)} ore</div>
       ${c.tel?`<div class="nota">📞 <a href="tel:${esc(c.tel)}">${esc(c.tel)}</a></div>`:""}
       ${c.note?`<div class="nota">${esc(c.note)}</div>`:""}
+      ${b?b.html:""}
       <div style="margin-top:6px">${aperto>0?`<span class="tag no">In totale da ricevere ${euro.format(aperto)}</span>`:`<span class="tag ok">Nessun arretrato</span>`}</div>
     </div>`;
   }).join("") : '<div class="card vuoto">Ancora nessuna cliente.<br>Tocca il pulsante qui sotto per aggiungerla.</div>';
 }
 $("#lista-clienti").addEventListener("click", e=>{ const b=e.target.closest("[data-modc]"); if(b) apriCliente(b.dataset.modc); });
 $("#nuovo-cliente").onclick = ()=>apriCliente();
+let tipoScelto = "ore";
+function tipoCliente(t){
+  tipoScelto = t;
+  document.querySelectorAll("#c-tipo button").forEach(b=>b.classList.toggle("sel", b.dataset.tipo===t));
+  $("#box-tariffa").style.display = t==="ore"?"":"none";
+  $("#box-fisso").style.display = $("#box-fisso2").style.display = t==="fisso"?"":"none";
+}
+$("#c-tipo").addEventListener("click", e=>{ const b=e.target.closest("[data-tipo]"); if(b) tipoCliente(b.dataset.tipo); });
+$("#c-oresett").addEventListener("input", ()=>{ const h=n($("#c-oresett").value); $("#c-oremese").value = h ? Math.round(h*52/12*2)/2 : ""; });
 function apriCliente(cid){
   const c = cid ? cliente(cid) : null;
   clienteInModifica = c ? c.id : null;
   $("#dlg-titolo").textContent = c ? "Modifica cliente" : "Nuova cliente";
   $("#c-nome").value = c?c.nome:"";
   $("#c-tariffa").value = c?c.tariffa:D.imp.tariffaDefault;
+  tipoCliente(c&&c.tipo==="fisso"?"fisso":"ore");
+  $("#c-fisso").value = c&&c.fisso?c.fisso:"";
+  $("#c-oresett").value = c&&c.oreSett?c.oreSett:"";
+  $("#c-oremese").value = c&&c.oreMese?c.oreMese:"";
+  $("#c-oregiorno").value = c&&c.oreGiorno?c.oreGiorno:"";
+  $("#c-inizio").value = c&&c.inizio?c.inizio:oggiISO().slice(0,8)+"01";
   $("#c-km").value = c?c.euroKm:D.imp.kmDefault;
   $("#c-pagamento").value = c?(c.pagamento||"mese"):"mese";
   $("#c-tel").value = c?(c.tel||""):"";
@@ -573,16 +666,19 @@ function apriCliente(cid){
 $("#dlg-cliente").addEventListener("close",async ()=>{
   if ($("#dlg-cliente").returnValue!=="ok") return;
   const dati = { nome:$("#c-nome").value.trim(), tariffa:n($("#c-tariffa").value), euroKm:n($("#c-km").value),
-    pagamento:$("#c-pagamento").value, tel:$("#c-tel").value.trim(), note:$("#c-note").value.trim() };
+    pagamento:$("#c-pagamento").value, tel:$("#c-tel").value.trim(), note:$("#c-note").value.trim(),
+    tipo:tipoScelto, fisso:n($("#c-fisso").value), oreSett:n($("#c-oresett").value), oreMese:n($("#c-oremese").value),
+    oreGiorno:n($("#c-oregiorno").value), inizio:$("#c-inizio").value || oggiISO() };
   if(!dati.nome) return;
   if (clienteInModifica){
     const c = cliente(clienteInModifica);
-    const cambiata = c.tariffa!==dati.tariffa || c.euroKm!==dati.euroKm;
+    const cambiata = (c.tariffa!==dati.tariffa && dati.tipo!=="fisso") || c.euroKm!==dati.euroKm || (c.tipo||"ore")!==dati.tipo;
+    if (dati.tipo==="fisso") dati.tariffa = c.tariffa;
     Object.assign(c, dati);
     if (cambiata){
       const aperte = D.voci.filter(v=>v.clienteId===c.id && !v.pagato);
       if (aperte.length && await chiedi(`Applicare la nuova tariffa anche alle ${aperte.length} giornate non ancora pagate?`)){
-        aperte.forEach(v=>{ v.tariffa=dati.tariffa; v.euroKm=dati.euroKm; });
+        aperte.forEach(v=>{ v.tariffa = dati.tipo==="fisso" ? 0 : dati.tariffa; v.euroKm=dati.euroKm; });
       }
     }
     toast("Cliente aggiornata ✓");
@@ -652,16 +748,20 @@ $("#prova").onclick = async ()=>{
   if(D.voci.length && !await chiedi("Aggiungere dati di esempio a quelli che hai già?")) return;
   const a={id:id(),nome:"Sig.ra Rossi",tariffa:12,euroKm:0.3,pagamento:"mese",tel:"",note:"Martedì e venerdì mattina"};
   const b={id:id(),nome:"Famiglia Bianchi",tariffa:11,euroKm:0.35,pagamento:"settimana",tel:"",note:"Porto i bambini a scuola"};
-  const c={id:id(),nome:"Sig.ra Zanon",tariffa:13,euroKm:0.3,pagamento:"mese-dopo",tel:"",note:"Stiro il giovedì"};
+  const ini = new Date(); ini.setDate(ini.getDate()-60);
+  const iniISO = new Date(ini.getTime()-ini.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+  const c={id:id(),nome:"Sig.ra Zanon",tipo:"fisso",fisso:330,oreSett:6,oreMese:26,oreGiorno:3,inizio:iniISO,pagatiMesi:{},tariffa:13,euroKm:0.3,pagamento:"mese",tel:"",note:"Lunedì e giovedì, stiro"};
+  c.pagatiMesi[meseDi(iniISO)] = iniISO; c.pagatiMesi[spostaMese(meseDi(oggiISO()),-1)] = oggiISO().slice(0,8)+"01";
   D.clienti.push(a,b,c);
   const oggi = new Date();
-  for(let i=0;i<40;i++){
+  for(let i=0;i<60;i++){
     const d = new Date(oggi); d.setDate(oggi.getDate()-i);
     const iso = new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
     const g = d.getDay(); const vecchio = i>12;
+    if((g===1||g===4) && i!==10) D.voci.push({id:id(),data:iso,clienteId:c.id,dalle:"14:00",alle:"17:30",ore:3.5,km:0,spese:0,tariffa:0,euroKm:c.euroKm,note:"stiro",pagato:true,pagatoIl:iso});
+    if(i>=40) continue;
     if(g===2||g===5) D.voci.push({id:id(),data:iso,clienteId:a.id,dalle:"08:30",alle:"11:30",ore:3,km:0,spese:0,tariffa:a.tariffa,euroKm:a.euroKm,note:"",pagato:vecchio,pagatoIl:vecchio?iso:null});
     if(g>=1&&g<=5) D.voci.push({id:id(),data:iso,clienteId:b.id,dalle:"07:30",alle:"09:00",ore:1.5,km:8,spese:0,tariffa:b.tariffa,euroKm:b.euroKm,note:"bambini a scuola",pagato:i>4,pagatoIl:i>4?iso:null});
-    if(g===4) D.voci.push({id:id(),data:iso,clienteId:c.id,dalle:"14:00",alle:"17:00",ore:3,km:0,spese:0,tariffa:c.tariffa,euroKm:c.euroKm,note:"stiro",pagato:i>30,pagatoIl:i>30?iso:null});
   }
   salva(); render(); toast("Dati di esempio caricati");
 };
