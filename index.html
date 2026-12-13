@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2f6f5e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Le mie ore">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%232f6f5e'/%3E%3Ctext x='50' y='68' font-size='56' text-anchor='middle' fill='white' font-family='Arial'%3E%E2%82%AC%3C/text%3E%3C/svg%3E">
+<title>Le mie ore</title>
+<meta name="claude:search" content="App per il telefono in italiano per una collaboratrice domestica: registra ore lavorate per cliente, chilometri guidati e spese, poi mostra il riepilogo del mese con quanto incassato e quanto da ricevere. Pulsanti grandi, colori verde e bianco, barra di navigazione in basso. Simile a un registro ore o un foglio presenze.">
+<style>
+  :root{
+    --verde:#2f6f5e; --verde-chiaro:#e6f2ee; --testo:#1f2a27; --grigio:#6b7672;
+    --bordo:#d9e1de; --sfondo:#f6f8f7; --rosso:#b3412f; --arancio:#b9770e; --bianco:#fff;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--sfondo);color:var(--testo);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:18px;line-height:1.4}
+  header{background:var(--verde);color:#fff;padding:14px 18px calc(14px);padding-top:calc(14px + env(safe-area-inset-top))}
+  header h1{margin:0;font-size:22px;font-weight:700}
+  header p{margin:2px 0 0;opacity:.85;font-size:15px}
+  main{padding:16px 14px 110px;max-width:640px;margin:0 auto}
+  section{display:none} section.attiva{display:block}
+  h2{font-size:20px;margin:6px 0 12px}
+  h3{font-size:17px;margin:18px 0 8px;color:var(--grigio);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+  .card{background:var(--bianco);border:1px solid var(--bordo);border-radius:14px;padding:14px;margin-bottom:12px}
+  label{display:block;font-weight:600;margin:12px 0 6px;font-size:16px}
+  input,select,textarea{width:100%;font-size:18px;padding:12px;border:1px solid var(--bordo);border-radius:10px;background:#fff;color:var(--testo);font-family:inherit}
+  input:focus,select:focus,textarea:focus{outline:3px solid #9cc9bb;border-color:var(--verde)}
+  .riga{display:flex;gap:10px}.riga>*{flex:1;min-width:0}
+  button{font-family:inherit;font-size:18px;border-radius:12px;border:none;padding:14px 16px;cursor:pointer}
+  .btn{background:var(--verde);color:#fff;font-weight:700;width:100%;margin-top:16px}
+  .btn-sec{background:var(--verde-chiaro);color:var(--verde);font-weight:600}
+  .btn-piccolo{padding:8px 12px;font-size:15px}
+  .btn-rosso{background:#fbe9e6;color:var(--rosso);font-weight:600}
+  .clienti-scelta{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .clienti-scelta button{background:#fff;border:2px solid var(--bordo);color:var(--testo);font-weight:600;padding:14px 8px;text-align:center}
+  .clienti-scelta button.sel{border-color:var(--verde);background:var(--verde-chiaro);color:var(--verde)}
+  .stepper{display:flex;align-items:center;gap:8px}
+  .stepper button{background:var(--verde-chiaro);color:var(--verde);font-size:24px;font-weight:700;width:56px;flex:0 0 56px;padding:10px 0}
+  .stepper input{text-align:center;font-size:22px;font-weight:700}
+  .anteprima{background:var(--verde-chiaro);border-radius:12px;padding:12px;margin-top:14px;font-size:17px}
+  .anteprima b{font-size:20px}
+  .totali{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+  .tot{background:#fff;border:1px solid var(--bordo);border-radius:14px;padding:12px}
+  .tot small{display:block;color:var(--grigio);font-size:14px}
+  .tot b{font-size:22px}
+  .tot.verde b{color:var(--verde)} .tot.arancio b{color:var(--arancio)}
+  .mese-nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .mese-nav button{background:#fff;border:1px solid var(--bordo);font-size:22px;padding:8px 18px}
+  .mese-nav strong{font-size:20px;text-transform:capitalize}
+  .voce{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-top:1px solid var(--bordo)}
+  .voce:first-child{border-top:none}
+  .voce .sx{min-width:0} .voce .dx{text-align:right;white-space:nowrap}
+  .voce small{color:var(--grigio);display:block;font-size:14px}
+  .tag{display:inline-block;font-size:13px;padding:2px 8px;border-radius:20px;font-weight:600}
+  .tag.ok{background:var(--verde-chiaro);color:var(--verde)} .tag.no{background:#fdf1dc;color:var(--arancio)}
+  .cliente-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+  .cliente-head h4{margin:0;font-size:19px}
+  .azioni{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+  .vuoto{color:var(--grigio);text-align:center;padding:24px 10px}
+  .nota{color:var(--grigio);font-size:15px}
+  nav{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid var(--bordo);display:flex;padding-bottom:env(safe-area-inset-bottom);z-index:5}
+  nav button{flex:1;background:none;border-radius:0;padding:10px 2px 12px;font-size:13px;color:var(--grigio);display:flex;flex-direction:column;align-items:center;gap:2px}
+  nav button span{font-size:24px;line-height:1}
+  nav button.attiva{color:var(--verde);font-weight:700}
+  .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:#1f2a27;color:#fff;padding:12px 18px;border-radius:12px;font-size:16px;opacity:0;transition:opacity .25s;pointer-events:none;z-index:10;max-width:90%;text-align:center}
+  .toast.vis{opacity:1}
+  dialog{border:none;border-radius:16px;padding:18px;width:min(94vw,520px)}
+  dialog::backdrop{background:rgba(0,0,0,.4)}
+  .avviso{background:#fdf1dc;border:1px solid #f0d49c;border-radius:12px;padding:12px;margin-bottom:12px;font-size:16px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Le mie ore</h1>
+  <p id="sottotitolo">Ore, chilometri e pagamenti</p>
+</header>
+
+<main>
+  <!-- REGISTRA -->
+  <section id="s-registra" class="attiva">
+    <h2 id="titolo-form">Registra una giornata</h2>
+    <div id="avviso-backup"></div>
+    <div class="card">
+      <label>Da quale cliente?</label>
+      <div class="clienti-scelta" id="scelta-cliente"></div>
+
+      <label for="f-data">Giorno</label>
+      <input type="date" id="f-data">
+
+      <label>Orario (facoltativo)</label>
+      <div class="riga">
+        <input type="time" id="f-dalle" aria-label="Dalle">
+        <input type="time" id="f-alle" aria-label="Alle">
+      </div>
+
+      <label for="f-ore">Ore lavorate</label>
+      <div class="stepper">
+        <button type="button" data-step="ore" data-d="-0.5">−</button>
+        <input type="number" id="f-ore" inputmode="decimal" step="0.25" min="0" value="0">
+        <button type="button" data-step="ore" data-d="0.5">+</button>
+      </div>
+
+      <label for="f-km">Chilometri guidati (es. scuola, spesa)</label>
+      <div class="stepper">
+        <button type="button" data-step="km" data-d="-1">−</button>
+        <input type="number" id="f-km" inputmode="decimal" step="1" min="0" value="0">
+        <button type="button" data-step="km" data-d="1">+</button>
+      </div>
+
+      <label for="f-spese">Altre spese anticipate in € (facoltativo)</label>
+      <input type="number" id="f-spese" inputmode="decimal" step="0.01" min="0" placeholder="es. 12,50 detersivi">
+
+      <label for="f-note">Note</label>
+      <input type="text" id="f-note" placeholder="es. stiro, vetri, bambini a scuola">
+
+      <label style="display:flex;align-items:center;gap:10px;font-weight:500">
+        <input type="checkbox" id="f-pagato" style="width:26px;height:26px"> Già pagato
+      </label>
+
+      <div class="anteprima" id="anteprima"></div>
+      <button class="btn" id="salva-voce">Salva</button>
+      <button class="btn btn-sec" id="annulla-modifica" style="display:none">Annulla modifica</button>
+    </div>
+  </section>
+
+  <!-- MESE -->
+  <section id="s-mese">
+    <div class="mese-nav">
+      <button id="mese-prec" aria-label="Mese precedente">‹</button>
+      <strong id="mese-nome"></strong>
+      <button id="mese-succ" aria-label="Mese successivo">›</button>
+    </div>
+    <div class="totali" id="totali"></div>
+    <h3>Per cliente</h3>
+    <div id="per-cliente"></div>
+    <h3>Tutte le giornate</h3>
+    <div class="card" id="lista-voci"></div>
+  </section>
+
+  <!-- CLIENTI -->
+  <section id="s-clienti">
+    <h2>Le mie clienti</h2>
+    <div id="lista-clienti"></div>
+    <button class="btn" id="nuovo-cliente">+ Aggiungi cliente</button>
+  </section>
+
+  <!-- ALTRO -->
+  <section id="s-altro">
+    <h2>Salvataggi e impostazioni</h2>
+    <div class="card">
+      <p style="margin-top:0">I dati restano <b>solo su questo telefono</b>. Ogni tanto salva una copia (per esempio mandala a te stessa su WhatsApp o per email): se cambi telefono la ricarichi da qui.</p>
+      <p class="nota" id="ultimo-backup"></p>
+      <button class="btn" id="esporta">Salva una copia dei dati</button>
+      <button class="btn btn-sec" id="importa-btn">Ricarica una copia</button>
+      <input type="file" id="importa" accept="application/json,.json" hidden>
+    </div>
+    <div class="card">
+      <b>Tabella per il commercialista</b>
+      <p class="nota">Scarica tutte le giornate in un file che si apre con Excel.</p>
+      <button class="btn btn-sec" id="esporta-csv">Scarica tabella (Excel)</button>
+    </div>
+    <div class="card">
+      <label for="imp-km">Rimborso chilometrico predefinito (€ per km)</label>
+      <input type="number" id="imp-km" inputmode="decimal" step="0.01" min="0">
+      <label for="imp-tariffa">Tariffa oraria predefinita per nuove clienti (€)</label>
+      <input type="number" id="imp-tariffa" inputmode="decimal" step="0.5" min="0">
+      <button class="btn btn-sec" id="salva-imp">Salva impostazioni</button>
+    </div>
+    <div class="card">
+      <b>Mettere l'app sulla schermata Home</b>
+      <p class="nota" style="margin-bottom:0">iPhone: in Safari tocca il tasto Condividi, poi “Aggiungi alla schermata Home”.<br>Android: in Chrome tocca i tre puntini, poi “Aggiungi a schermata Home”.</p>
+    </div>
+    <button class="btn btn-rosso" id="prova">Carica dati di esempio</button>
+    <button class="btn btn-rosso" id="cancella-tutto">Cancella tutti i dati</button>
+  </section>
+</main>
+
+<nav>
+  <button data-tab="registra" class="attiva"><span>➕</span>Registra</button>
+  <button data-tab="mese"><span>📅</span>Mese</button>
+  <button data-tab="clienti"><span>👩</span>Clienti</button>
+  <button data-tab="altro"><span>💾</span>Salva</button>
+</nav>
+
+<dialog id="dlg-cliente">
+  <form method="dialog" id="form-cliente">
+    <h2 id="dlg-titolo" style="margin-top:0">Nuova cliente</h2>
+    <label for="c-nome">Nome</label>
+    <input id="c-nome" required placeholder="es. Sig.ra Rossi">
+    <div class="riga">
+      <div><label for="c-tariffa">€ all'ora</label><input id="c-tariffa" type="number" inputmode="decimal" step="0.5" min="0"></div>
+      <div><label for="c-km">€ per km</label><input id="c-km" type="number" inputmode="decimal" step="0.01" min="0"></div>
+    </div>
+    <label for="c-pagamento">Come paga di solito</label>
+    <select id="c-pagamento">
+      <option value="volta">Ogni volta</option>
+      <option value="settimana">Ogni settimana</option>
+      <option value="mese" selected>A fine mese</option>
+      <option value="mese-dopo">Il mese dopo</option>
+    </select>
+    <label for="c-tel">Telefono (facoltativo)</label>
+    <input id="c-tel" type="tel" inputmode="tel" placeholder="es. 333 1234567">
+    <label for="c-note">Note (indirizzo, chiavi, giorni fissi…)</label>
+    <textarea id="c-note" rows="2"></textarea>
+    <button class="btn" value="ok" id="c-salva">Salva cliente</button>
+    <button class="btn btn-sec" value="annulla" formnovalidate>Annulla</button>
+    <button class="btn btn-rosso" type="button" id="c-elimina" style="display:none">Elimina cliente</button>
+  </form>
+</dialog>
+
+<dialog id="dlg-chiedi">
+  <p id="chiedi-testo" style="font-size:18px;margin-top:0"></p>
+  <button class="btn" id="chiedi-si">Sì</button>
+  <button class="btn btn-sec" id="chiedi-no">No</button>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+"use strict";
+const CHIAVE = "le-mie-ore-v1";
+const euro = new Intl.NumberFormat("it-IT",{style:"currency",currency:"EUR"});
+const num = new Intl.NumberFormat("it-IT",{maximumFractionDigits:2});
+const $ = s => document.querySelector(s);
+const PAGA = {volta:"ogni volta",settimana:"ogni settimana",mese:"a fine mese","mese-dopo":"il mese dopo"};
+
+// ---------- Dati ----------
+function vuoto(){ return {clienti:[],voci:[],imp:{kmDefault:0.3,tariffaDefault:12},ultimoBackup:null}; }
+let D;
+try { D = JSON.parse(localStorage.getItem(CHIAVE)) || vuoto(); } catch(e){ D = vuoto(); }
+D.imp = Object.assign(vuoto().imp, D.imp||{});
+function salva(){ localStorage.setItem(CHIAVE, JSON.stringify(D)); }
+if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+
+const id = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const oggiISO = () => { const d=new Date(); d.setMinutes(d.getMinutes()-d.getTimezoneOffset()); return d.toISOString().slice(0,10); };
+const meseDi = iso => iso.slice(0,7);
+const cliente = cid => D.clienti.find(c=>c.id===cid);
+const n = v => { const x = parseFloat(String(v).replace(",",".")); return isFinite(x)?x:0; };
+const esc = s => String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function importo(v){
+  return Math.round(((v.ore||0)*(v.tariffa||0) + (v.km||0)*(v.euroKm||0) + (v.spese||0))*100)/100;
+}
+function dataBella(iso, lunga){
+  const d = new Date(iso+"T12:00:00");
+  return d.toLocaleDateString("it-IT", lunga?{weekday:"long",day:"numeric",month:"long"}:{weekday:"short",day:"numeric",month:"short"});
+}
+function nomeMese(m){ return new Date(m+"-15T12:00:00").toLocaleDateString("it-IT",{month:"long",year:"numeric"}); }
+function spostaMese(m, d){ const [y,mm]=m.split("-").map(Number); const x=new Date(y,mm-1+d,1); return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0"); }
+
+function chiedi(testo){
+  return new Promise(ok=>{
+    const d=$("#dlg-chiedi"); $("#chiedi-testo").textContent=testo;
+    const fine=v=>{ d.onclose=null; d.close(); ok(v); };
+    $("#chiedi-si").onclick=()=>fine(true); $("#chiedi-no").onclick=()=>fine(false);
+    d.onclose=()=>ok(false); d.showModal();
+  });
+}
+function toast(t){ const el=$("#toast"); el.textContent=t; el.classList.add("vis"); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove("vis"),2200); }
+
+// ---------- Navigazione ----------
+let tab = "registra";
+function vai(t){
+  tab = t;
+  document.querySelectorAll("section").forEach(s=>s.classList.toggle("attiva", s.id==="s-"+t));
+  document.querySelectorAll("nav button").forEach(b=>b.classList.toggle("attiva", b.dataset.tab===t));
+  render(); window.scrollTo(0,0);
+}
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>vai(b.dataset.tab)));
+
+// ---------- Registra ----------
+let scelto = null, modifica = null;
+function resetForm(){
+  modifica = null;
+  $("#f-data").value = oggiISO();
+  $("#f-dalle").value = ""; $("#f-alle").value = "";
+  $("#f-ore").value = 0; $("#f-km").value = 0; $("#f-spese").value = ""; $("#f-note").value = "";
+  $("#f-pagato").checked = false;
+  $("#titolo-form").textContent = "Registra una giornata";
+  $("#salva-voce").textContent = "Salva";
+  $("#annulla-modifica").style.display = "none";
+}
+function renderRegistra(){
+  const box = $("#scelta-cliente");
+  if (!D.clienti.length){
+    box.style.display="block";
+    box.innerHTML = '<p class="nota" style="margin:0">Prima aggiungi una cliente.</p><button class="btn btn-sec" type="button" id="vai-clienti">+ Aggiungi cliente</button>';
+    $("#vai-clienti").onclick = ()=>{ vai("clienti"); apriCliente(); };
+  } else {
+    box.style.display="";
+    if (!scelto || !cliente(scelto)) scelto = D.clienti.length===1 ? D.clienti[0].id : scelto && cliente(scelto) ? scelto : null;
+    box.innerHTML = D.clienti.map(c=>`<button type="button" data-c="${c.id}" class="${c.id===scelto?"sel":""}">${esc(c.nome)}</button>`).join("");
+  }
+  // promemoria backup
+  const giorni = D.ultimoBackup ? (Date.now()-D.ultimoBackup)/864e5 : Infinity;
+  $("#avviso-backup").innerHTML = (D.voci.length>=5 && giorni>30)
+    ? '<div class="avviso">💾 È da un po\' che non salvi una copia dei dati. <a href="#" id="link-backup">Salvala ora</a>.</div>' : "";
+  const lb = $("#link-backup"); if (lb) lb.onclick = e=>{ e.preventDefault(); vai("altro"); };
+  anteprima();
+}
+$("#scelta-cliente").addEventListener("click", e=>{
+  const b = e.target.closest("button[data-c]"); if(!b) return;
+  scelto = b.dataset.c; renderRegistra();
+});
+document.querySelectorAll("[data-step]").forEach(b=>b.addEventListener("click",()=>{
+  const inp = $("#f-"+b.dataset.step);
+  inp.value = Math.max(0, Math.round((n(inp.value)+n(b.dataset.d))*100)/100);
+  anteprima();
+}));
+function calcOrario(){
+  const a=$("#f-dalle").value, b=$("#f-alle").value;
+  if(!a||!b) return;
+  const [h1,m1]=a.split(":").map(Number), [h2,m2]=b.split(":").map(Number);
+  let min = (h2*60+m2)-(h1*60+m1); if (min<0) min += 1440;
+  $("#f-ore").value = Math.round(min/60*100)/100;
+  anteprima();
+}
+$("#f-dalle").addEventListener("change",calcOrario);
+$("#f-alle").addEventListener("change",calcOrario);
+["#f-ore","#f-km","#f-spese"].forEach(s=>$(s).addEventListener("input",anteprima));
+
+function voceDaForm(){
+  const c = cliente(scelto);
+  return {
+    data: $("#f-data").value || oggiISO(),
+    clienteId: scelto,
+    dalle: $("#f-dalle").value, alle: $("#f-alle").value,
+    ore: n($("#f-ore").value), km: n($("#f-km").value), spese: n($("#f-spese").value),
+    tariffa: c ? n(c.tariffa) : 0, euroKm: c ? n(c.euroKm) : 0,
+    note: $("#f-note").value.trim(),
+    pagato: $("#f-pagato").checked
+  };
+}
+function anteprima(){
+  const c = cliente(scelto), el=$("#anteprima");
+  if(!c){ el.innerHTML = "Scegli la cliente per vedere quanto ti spetta."; return; }
+  const v = voceDaForm();
+  if (modifica){ const vecchia = D.voci.find(x=>x.id===modifica); if(vecchia){ v.tariffa=vecchia.tariffa; v.euroKm=vecchia.euroKm; } }
+  const parti = [];
+  if (v.ore) parti.push(`${num.format(v.ore)} ore × ${euro.format(v.tariffa)}`);
+  if (v.km) parti.push(`${num.format(v.km)} km × ${euro.format(v.euroKm)}`);
+  if (v.spese) parti.push(`spese ${euro.format(v.spese)}`);
+  el.innerHTML = `Ti spetta: <b>${euro.format(importo(v))}</b>` + (parti.length?`<br><span class="nota">${parti.join(" + ")}</span>`:"");
+}
+$("#salva-voce").addEventListener("click",()=>{
+  if(!cliente(scelto)){ toast("Scegli prima la cliente"); return; }
+  const v = voceDaForm();
+  if(!v.ore && !v.km && !v.spese){ toast("Inserisci le ore o i km"); return; }
+  if (modifica){
+    const i = D.voci.findIndex(x=>x.id===modifica);
+    if(i>=0){
+      const vecchia = D.voci[i];
+      // se cambia cliente usa le sue tariffe, altrimenti tieni quelle di allora
+      if (vecchia.clienteId===v.clienteId){ v.tariffa=vecchia.tariffa; v.euroKm=vecchia.euroKm; }
+      v.pagatoIl = v.pagato ? (vecchia.pagatoIl || oggiISO()) : null;
+      D.voci[i] = Object.assign({id:vecchia.id}, v);
+    }
+    toast("Modifica salvata ✓");
+  } else {
+    v.id = id(); v.pagatoIl = v.pagato ? oggiISO() : null;
+    D.voci.push(v);
+    toast("Salvato: "+euro.format(importo(v))+" ✓");
+  }
+  salva(); resetForm(); renderRegistra();
+});
+$("#annulla-modifica").addEventListener("click",()=>{ resetForm(); vai("mese"); });
+
+function modificaVoce(vid){
+  const v = D.voci.find(x=>x.id===vid); if(!v) return;
+  modifica = vid; scelto = v.clienteId;
+  $("#f-data").value=v.data; $("#f-dalle").value=v.dalle||""; $("#f-alle").value=v.alle||"";
+  $("#f-ore").value=v.ore||0; $("#f-km").value=v.km||0; $("#f-spese").value=v.spese||""; $("#f-note").value=v.note||"";
+  $("#f-pagato").checked=!!v.pagato;
+  $("#titolo-form").textContent = "Modifica giornata";
+  $("#salva-voce").textContent = "Salva modifica";
+  $("#annulla-modifica").style.display = "";
+  vai("registra");
+}
+
+// ---------- Mese ----------
+let mese = meseDi(oggiISO());
+$("#mese-prec").onclick = ()=>{ mese=spostaMese(mese,-1); renderMese(); };
+$("#mese-succ").onclick = ()=>{ mese=spostaMese(mese,1); renderMese(); };
+
+function renderMese(){
+  $("#mese-nome").textContent = nomeMese(mese);
+  const voci = D.voci.filter(v=>meseDi(v.data)===mese).sort((a,b)=>b.data.localeCompare(a.data));
+  const ore = voci.reduce((s,v)=>s+(v.ore||0),0);
+  const km = voci.reduce((s,v)=>s+(v.km||0),0);
+  const guadagnato = voci.reduce((s,v)=>s+importo(v),0);
+  const incassatoNelMese = D.voci.filter(v=>v.pagato && v.pagatoIl && meseDi(v.pagatoIl)===mese).reduce((s,v)=>s+importo(v),0);
+  const daRicevere = voci.filter(v=>!v.pagato).reduce((s,v)=>s+importo(v),0);
+  const arretrati = D.voci.filter(v=>!v.pagato && meseDi(v.data)<mese).reduce((s,v)=>s+importo(v),0);
+  $("#totali").innerHTML = `
+    <div class="tot"><small>Ore lavorate</small><b>${num.format(ore)}</b></div>
+    <div class="tot"><small>Km guidati</small><b>${num.format(km)}</b></div>
+    <div class="tot verde"><small>Lavoro del mese</small><b>${euro.format(guadagnato)}</b></div>
+    <div class="tot verde"><small>Incassato in questo mese</small><b>${euro.format(incassatoNelMese)}</b></div>
+    <div class="tot arancio" style="grid-column:1/-1"><small>Da ricevere per questo mese</small><b>${euro.format(daRicevere)}</b>
+      ${arretrati>0?`<small style="margin-top:4px">+ ${euro.format(arretrati)} ancora da ricevere dai mesi prima</small>`:""}</div>`;
+
+  // per cliente
+  const ids = [...new Set(voci.map(v=>v.clienteId))];
+  $("#per-cliente").innerHTML = ids.length ? ids.map(cid=>{
+    const c = cliente(cid) || {nome:"(cliente eliminata)"};
+    const vc = voci.filter(v=>v.clienteId===cid);
+    const tot = vc.reduce((s,v)=>s+importo(v),0);
+    const aperto = vc.filter(v=>!v.pagato).reduce((s,v)=>s+importo(v),0);
+    const o = vc.reduce((s,v)=>s+(v.ore||0),0), k = vc.reduce((s,v)=>s+(v.km||0),0);
+    return `<div class="card">
+      <div class="cliente-head"><h4>${esc(c.nome)}</h4><b>${euro.format(tot)}</b></div>
+      <div class="nota">${num.format(o)} ore · ${num.format(k)} km · ${vc.length} ${vc.length===1?"giornata":"giornate"}${c.pagamento?` · paga ${PAGA[c.pagamento]}`:""}</div>
+      <div style="margin-top:6px">${aperto>0?`<span class="tag no">Da ricevere ${euro.format(aperto)}</span>`:`<span class="tag ok">Tutto pagato ✓</span>`}</div>
+      <div class="azioni">
+        ${aperto>0?`<button class="btn-sec btn-piccolo" data-incassa="${cid}">Mi ha pagato</button>`:""}
+        <button class="btn-sec btn-piccolo" data-riepilogo="${cid}">Manda riepilogo</button>
+      </div></div>`;
+  }).join("") : '<div class="card vuoto">Nessuna giornata registrata in questo mese.</div>';
+
+  $("#lista-voci").innerHTML = voci.length ? voci.map(v=>{
+    const c = cliente(v.clienteId)||{nome:"(cliente eliminata)"};
+    const det = [v.ore?num.format(v.ore)+" ore":"", v.km?num.format(v.km)+" km":"", v.spese?"spese "+euro.format(v.spese):""].filter(Boolean).join(" · ");
+    return `<div class="voce">
+      <div class="sx"><b>${esc(c.nome)}</b><small>${dataBella(v.data)}${v.dalle&&v.alle?` · ${v.dalle}–${v.alle}`:""}</small><small>${det}${v.note?" · "+esc(v.note):""}</small></div>
+      <div class="dx"><b>${euro.format(importo(v))}</b><br>
+        <span class="tag ${v.pagato?"ok":"no"}" data-toggle="${v.id}" style="cursor:pointer">${v.pagato?"Pagato":"Da ricevere"}</span><br>
+        <button class="btn-sec btn-piccolo" data-mod="${v.id}" style="margin-top:6px">Modifica</button>
+      </div></div>`;
+  }).join("") : '<div class="vuoto">Niente qui per ora.</div>';
+}
+$("#s-mese").addEventListener("click", async e=>{
+  const t = e.target.closest("[data-incassa],[data-riepilogo],[data-toggle],[data-mod]"); if(!t) return;
+  if (t.dataset.incassa){
+    const c = cliente(t.dataset.incassa);
+    const aperte = D.voci.filter(v=>v.clienteId===t.dataset.incassa && !v.pagato && meseDi(v.data)===mese);
+    const tot = aperte.reduce((s,v)=>s+importo(v),0);
+    if (!await chiedi(`${c?c.nome:"La cliente"} ti ha pagato ${euro.format(tot)} per ${nomeMese(mese)}?`)) return;
+    aperte.forEach(v=>{ v.pagato=true; v.pagatoIl=oggiISO(); });
+    salva(); renderMese(); toast("Segnato come pagato ✓");
+  } else if (t.dataset.riepilogo){
+    riepilogo(t.dataset.riepilogo);
+  } else if (t.dataset.toggle){
+    const v = D.voci.find(x=>x.id===t.dataset.toggle); if(!v) return;
+    v.pagato = !v.pagato; v.pagatoIl = v.pagato ? oggiISO() : null;
+    salva(); renderMese();
+  } else if (t.dataset.mod){
+    modificaVoce(t.dataset.mod);
+  }
+});
+
+function riepilogo(cid){
+  const c = cliente(cid); if(!c) return;
+  const vc = D.voci.filter(v=>v.clienteId===cid && meseDi(v.data)===mese).sort((a,b)=>a.data.localeCompare(b.data));
+  const righe = vc.map(v=>{
+    const p=[]; if(v.ore)p.push(num.format(v.ore)+" ore"); if(v.km)p.push(num.format(v.km)+" km"); if(v.spese)p.push("spese "+euro.format(v.spese));
+    return `• ${dataBella(v.data)}: ${p.join(", ")}${v.note?" ("+v.note+")":""} = ${euro.format(importo(v))}`;
+  });
+  const tot = vc.reduce((s,v)=>s+importo(v),0), aperto = vc.filter(v=>!v.pagato).reduce((s,v)=>s+importo(v),0);
+  const testo = `Buongiorno ${c.nome}, ecco il riepilogo di ${nomeMese(mese)}:\n${righe.join("\n")}\n\nTotale: ${euro.format(tot)}` + (aperto>0 && aperto<tot ? `\nGià ricevuto: ${euro.format(tot-aperto)}\nDa saldare: ${euro.format(aperto)}` : "") + `\n\nGrazie!`;
+  if (navigator.share){ navigator.share({text:testo}).catch(()=>{}); return; }
+  const tel = (c.tel||"").replace(/\D/g,"");
+  const url = "https://wa.me/"+(tel? (tel.startsWith("39")&&tel.length>10?tel:"39"+tel) : "")+"?text="+encodeURIComponent(testo);
+  window.open(url,"_blank");
+}
+
+// ---------- Clienti ----------
+let clienteInModifica = null;
+function renderClienti(){
+  const meseOra = meseDi(oggiISO());
+  $("#lista-clienti").innerHTML = D.clienti.length ? D.clienti.map(c=>{
+    const aperto = D.voci.filter(v=>v.clienteId===c.id && !v.pagato).reduce((s,v)=>s+importo(v),0);
+    const oreMese = D.voci.filter(v=>v.clienteId===c.id && meseDi(v.data)===meseOra).reduce((s,v)=>s+(v.ore||0),0);
+    return `<div class="card">
+      <div class="cliente-head"><h4>${esc(c.nome)}</h4><button class="btn-sec btn-piccolo" data-modc="${c.id}">Modifica</button></div>
+      <div class="nota">${euro.format(n(c.tariffa))}/ora · ${euro.format(n(c.euroKm))}/km · paga ${PAGA[c.pagamento]||"a fine mese"}</div>
+      <div class="nota">Questo mese: ${num.format(oreMese)} ore</div>
+      ${c.tel?`<div class="nota">📞 <a href="tel:${esc(c.tel)}">${esc(c.tel)}</a></div>`:""}
+      ${c.note?`<div class="nota">${esc(c.note)}</div>`:""}
+      <div style="margin-top:6px">${aperto>0?`<span class="tag no">In totale da ricevere ${euro.format(aperto)}</span>`:`<span class="tag ok">Nessun arretrato</span>`}</div>
+    </div>`;
+  }).join("") : '<div class="card vuoto">Ancora nessuna cliente.<br>Tocca il pulsante qui sotto per aggiungerla.</div>';
+}
+$("#lista-clienti").addEventListener("click", e=>{ const b=e.target.closest("[data-modc]"); if(b) apriCliente(b.dataset.modc); });
+$("#nuovo-cliente").onclick = ()=>apriCliente();
+function apriCliente(cid){
+  const c = cid ? cliente(cid) : null;
+  clienteInModifica = c ? c.id : null;
+  $("#dlg-titolo").textContent = c ? "Modifica cliente" : "Nuova cliente";
+  $("#c-nome").value = c?c.nome:"";
+  $("#c-tariffa").value = c?c.tariffa:D.imp.tariffaDefault;
+  $("#c-km").value = c?c.euroKm:D.imp.kmDefault;
+  $("#c-pagamento").value = c?(c.pagamento||"mese"):"mese";
+  $("#c-tel").value = c?(c.tel||""):"";
+  $("#c-note").value = c?(c.note||""):"";
+  $("#c-elimina").style.display = c?"":"none";
+  $("#dlg-cliente").returnValue = "";
+  $("#dlg-cliente").showModal();
+}
+$("#dlg-cliente").addEventListener("close",async ()=>{
+  if ($("#dlg-cliente").returnValue!=="ok") return;
+  const dati = { nome:$("#c-nome").value.trim(), tariffa:n($("#c-tariffa").value), euroKm:n($("#c-km").value),
+    pagamento:$("#c-pagamento").value, tel:$("#c-tel").value.trim(), note:$("#c-note").value.trim() };
+  if(!dati.nome) return;
+  if (clienteInModifica){
+    const c = cliente(clienteInModifica);
+    const cambiata = c.tariffa!==dati.tariffa || c.euroKm!==dati.euroKm;
+    Object.assign(c, dati);
+    if (cambiata){
+      const aperte = D.voci.filter(v=>v.clienteId===c.id && !v.pagato);
+      if (aperte.length && await chiedi(`Applicare la nuova tariffa anche alle ${aperte.length} giornate non ancora pagate?`)){
+        aperte.forEach(v=>{ v.tariffa=dati.tariffa; v.euroKm=dati.euroKm; });
+      }
+    }
+    toast("Cliente aggiornata ✓");
+  } else {
+    const c = Object.assign({id:id()}, dati); D.clienti.push(c); scelto = c.id;
+    toast("Cliente aggiunta ✓");
+  }
+  salva(); render();
+});
+$("#c-elimina").onclick = async ()=>{
+  const c = cliente(clienteInModifica); if(!c) return;
+  const nv = D.voci.filter(v=>v.clienteId===c.id).length;
+  $("#dlg-cliente").close("annulla");
+  if(!await chiedi(`Eliminare ${c.nome}?` + (nv?` Le sue ${nv} giornate registrate verranno cancellate.`:""))) return;
+  D.clienti = D.clienti.filter(x=>x.id!==c.id);
+  D.voci = D.voci.filter(v=>v.clienteId!==c.id);
+  salva(); render(); toast("Cliente eliminata");
+};
+
+// ---------- Altro ----------
+function scarica(nome, contenuto, tipo){
+  const blob = new Blob([contenuto],{type:tipo});
+  const file = new File([blob], nome, {type:tipo});
+  if (navigator.canShare && navigator.canShare({files:[file]})){
+    navigator.share({files:[file], title:nome}).catch(()=>{}); return;
+  }
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
+}
+function renderAltro(){
+  $("#ultimo-backup").textContent = D.ultimoBackup ? "Ultima copia: "+new Date(D.ultimoBackup).toLocaleDateString("it-IT",{day:"numeric",month:"long",year:"numeric"}) : "Non hai ancora salvato nessuna copia.";
+  $("#imp-km").value = D.imp.kmDefault; $("#imp-tariffa").value = D.imp.tariffaDefault;
+}
+$("#esporta").onclick = ()=>{
+  D.ultimoBackup = Date.now(); salva();
+  scarica(`le-mie-ore-copia-${oggiISO()}.json`, JSON.stringify(D,null,1), "application/json");
+  renderAltro();
+};
+$("#importa-btn").onclick = ()=>$("#importa").click();
+$("#importa").onchange = async e=>{
+  const f = e.target.files[0]; if(!f) return;
+  try{
+    const x = JSON.parse(await f.text());
+    if(!Array.isArray(x.clienti)||!Array.isArray(x.voci)) throw 0;
+    if(!await chiedi(`Ricaricare la copia con ${x.clienti.length} clienti e ${x.voci.length} giornate? I dati attuali verranno sostituiti.`)) return;
+    D = x; D.imp = Object.assign(vuoto().imp, D.imp||{}); salva(); render(); toast("Copia ricaricata ✓");
+  }catch(_){ toast("Questo file non è una copia valida"); }
+  e.target.value = "";
+};
+$("#esporta-csv").onclick = ()=>{
+  const r = [["Data","Cliente","Dalle","Alle","Ore","Tariffa oraria","Km","Euro/km","Spese","Totale","Pagato","Pagato il","Note"]];
+  [...D.voci].sort((a,b)=>a.data.localeCompare(b.data)).forEach(v=>{
+    const c = cliente(v.clienteId);
+    const f = x => String(x).replace(".",",");
+    r.push([v.data, c?c.nome:"", v.dalle||"", v.alle||"", f(v.ore||0), f(v.tariffa||0), f(v.km||0), f(v.euroKm||0), f(v.spese||0), f(importo(v)), v.pagato?"sì":"no", v.pagatoIl||"", v.note||""]);
+  });
+  const csv = "﻿"+r.map(row=>row.map(x=>`"${String(x).replace(/"/g,'""')}"`).join(";")).join("\r\n");
+  scarica(`le-mie-ore-${oggiISO()}.csv`, csv, "text/csv");
+};
+$("#salva-imp").onclick = ()=>{ D.imp.kmDefault=n($("#imp-km").value); D.imp.tariffaDefault=n($("#imp-tariffa").value); salva(); toast("Impostazioni salvate ✓"); };
+$("#cancella-tutto").onclick = async ()=>{
+  if(!await chiedi("Cancellare TUTTI i dati da questo telefono? Non si può tornare indietro.")) return;
+  if(!await chiedi("Sei proprio sicura?")) return;
+  D = vuoto(); salva(); scelto=null; resetForm(); render(); toast("Dati cancellati");
+};
+$("#prova").onclick = async ()=>{
+  if(D.voci.length && !await chiedi("Aggiungere dati di esempio a quelli che hai già?")) return;
+  const a={id:id(),nome:"Sig.ra Rossi",tariffa:12,euroKm:0.3,pagamento:"mese",tel:"",note:"Martedì e venerdì mattina"};
+  const b={id:id(),nome:"Famiglia Bianchi",tariffa:11,euroKm:0.35,pagamento:"settimana",tel:"",note:"Porto i bambini a scuola"};
+  const c={id:id(),nome:"Sig.ra Zanon",tariffa:13,euroKm:0.3,pagamento:"mese-dopo",tel:"",note:"Stiro il giovedì"};
+  D.clienti.push(a,b,c);
+  const oggi = new Date();
+  for(let i=0;i<40;i++){
+    const d = new Date(oggi); d.setDate(oggi.getDate()-i);
+    const iso = new Date(d.getTime()-d.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+    const g = d.getDay(); const vecchio = i>12;
+    if(g===2||g===5) D.voci.push({id:id(),data:iso,clienteId:a.id,dalle:"08:30",alle:"11:30",ore:3,km:0,spese:0,tariffa:a.tariffa,euroKm:a.euroKm,note:"",pagato:vecchio,pagatoIl:vecchio?iso:null});
+    if(g>=1&&g<=5) D.voci.push({id:id(),data:iso,clienteId:b.id,dalle:"07:30",alle:"09:00",ore:1.5,km:8,spese:0,tariffa:b.tariffa,euroKm:b.euroKm,note:"bambini a scuola",pagato:i>4,pagatoIl:i>4?iso:null});
+    if(g===4) D.voci.push({id:id(),data:iso,clienteId:c.id,dalle:"14:00",alle:"17:00",ore:3,km:0,spese:0,tariffa:c.tariffa,euroKm:c.euroKm,note:"stiro",pagato:i>30,pagatoIl:i>30?iso:null});
+  }
+  salva(); render(); toast("Dati di esempio caricati");
+};
+
+// ---------- Render ----------
+function render(){
+  const oggi = dataBella(oggiISO(), true);
+  $("#sottotitolo").textContent = oggi.charAt(0).toUpperCase()+oggi.slice(1);
+  if(tab==="registra") renderRegistra();
+  if(tab==="mese") renderMese();
+  if(tab==="clienti") renderClienti();
+  if(tab==="altro") renderAltro();
+}
+resetForm(); render();
+if ("serviceWorker" in navigator && location.protocol==="https:") navigator.serviceWorker.register("sw.js").catch(()=>{});
+})();
+</script>
+</body>
+</html>
